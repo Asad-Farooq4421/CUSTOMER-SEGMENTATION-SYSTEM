@@ -92,7 +92,7 @@ class RFMPipeline:
 
     def remove_outliers_iqr(self, df: pd.DataFrame = None, factor: float = 1.5) -> pd.DataFrame:
         """
-        Removes statistical outliers using the Interquartile Range (IQR) method.
+        Removes statistical outliers using the Interquartile Range (IQR) method safely.
         """
         target_df = df if df is not None else self.rfm_df
         if target_df is None or target_df.empty:
@@ -102,15 +102,23 @@ class RFMPipeline:
         numeric_cols = ['Recency', 'Frequency', 'Monetary']
         cols_to_use = [col for col in numeric_cols if col in data.columns]
 
+        mask = pd.Series(True, index=data.index)
         for col in cols_to_use:
             q1 = data[col].quantile(0.25)
             q3 = data[col].quantile(0.75)
             iqr = q3 - q1
             lower_bound = q1 - factor * iqr
             upper_bound = q3 + factor * iqr
-            data = data[(data[col] >= lower_bound) & (data[col] <= upper_bound)]
+            mask = mask & (data[col] >= lower_bound) & (data[col] <= upper_bound)
 
-        self.rfm_df = data
+        filtered_df = data[mask]
+        
+        # Fallback: If outlier filter strips too much data, keep original to avoid crash
+        if len(filtered_df) < 4:
+            self.rfm_df = data
+        else:
+            self.rfm_df = filtered_df
+
         return self.rfm_df
 
     def scale_features(self, df: pd.DataFrame = None):
@@ -152,16 +160,23 @@ class RFMPipeline:
 
         rfm_scaled, _ = self.scale_features(rfm)
 
+        n_samples = len(rfm_scaled)
+        # Cap clusters dynamically so k never exceeds sample count
+        safe_k = max(2, min(n_clusters, n_samples))
+
         algo_key = algorithm.lower().replace(" ", "").replace("-", "")
         
         if 'dbscan' in algo_key:
             model = DBSCAN(eps=eps, min_samples=min_samples)
         elif 'agglomerative' in algo_key or 'hierarchical' in algo_key:
-            model = AgglomerativeClustering(n_clusters=n_clusters)
+            model = AgglomerativeClustering(n_clusters=safe_k)
         else:
-            model = KMeans(n_clusters=n_clusters, random_state=42, n_init=10)
+            model = KMeans(n_clusters=safe_k, random_state=42, n_init=10)
 
+        # Predict and convert NumPy integers to standard Python ints for FastAPI JSON safety
         rfm['Cluster'] = model.fit_predict(rfm_scaled)
+        rfm['Cluster'] = rfm['Cluster'].astype(int)
+        
         self.model = model
 
         return rfm, self.model
