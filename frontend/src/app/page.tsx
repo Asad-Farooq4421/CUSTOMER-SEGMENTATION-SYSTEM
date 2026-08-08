@@ -81,7 +81,8 @@ export default function SegmentationPage() {
     formData.append('min_samples', minSamples.toString());
 
     try {
-      const response = await fetch('http://localhost:8000/api/segment', {
+      const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'https://customer-segmentation-8wad.onrender.com';
+      const response = await fetch(`${API_BASE_URL}/api/segment`, {
         method: 'POST',
         body: formData,
       });
