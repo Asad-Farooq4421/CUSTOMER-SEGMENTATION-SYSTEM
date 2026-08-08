@@ -80,15 +80,27 @@ export default function SegmentationPage() {
     formData.append('eps', eps.toString());
     formData.append('min_samples', minSamples.toString());
 
-   try {
-      // Clean base URL, strip markdown brackets/parens/quotes, and handle trailing slashes
-      const rawEnv = process.env.NEXT_PUBLIC_API_URL || 'https://customer-segmentation-8wad.onrender.com';
-      const cleanBase = rawEnv
-        .replace(/[\[\]()"'`]/g, '')
-        .trim()
-        .replace(/\/+$/, '');
+    try {
+      // Direct, robust URL parsing to eliminate invalid formatting and relative fallbacks
+      let rawEnv = process.env.NEXT_PUBLIC_API_URL || 'https://customer-segmentation-8wad.onrender.com';
+      
+      // Clean quotes, brackets, parens, and spaces
+      let cleaned = rawEnv.replace(/[\[\]()"'`]/g, '').trim();
 
-      const targetUrl = cleanBase.endsWith('/api') ? `${cleanBase}/segment` : `${cleanBase}/api/segment`;
+      // Fix missing protocol colons (e.g., "https//" -> "https://")
+      if (cleaned.startsWith('https//')) {
+        cleaned = cleaned.replace('https//', 'https://');
+      } else if (cleaned.startsWith('http//')) {
+        cleaned = cleaned.replace('http//', 'http://');
+      } else if (!cleaned.startsWith('http://') && !cleaned.startsWith('https://')) {
+        cleaned = `https://${cleaned}`;
+      }
+
+      // Strip trailing slashes and any existing /api suffix to standardize host domain
+      cleaned = cleaned.replace(/\/+$/, '').replace(/\/api$/, '');
+
+      // Construct absolute API target URL
+      const targetUrl = `${cleaned}/api/segment`;
 
       const response = await fetch(targetUrl, {
         method: 'POST',
