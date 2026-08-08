@@ -1,177 +1,141 @@
-Here is the complete, fully detailed `README.md` file ready to save at the root directory (`A:\Projects\Project 4\CustomerSegmentationSystem\README.md`) of your repository.
+# Customer Segmentation System
 
-```markdown
-# 🛍️ Customer Behavioral Intelligence Studio
+A full-stack customer segmentation application that ingests transaction CSV files, computes RFM metrics, runs clustering algorithms, and displays the results in an interactive dashboard.
 
-An enterprise full-stack unsupervised machine learning web application designed to analyze transaction logs, execute RFM (Recency, Frequency, Monetary) vector calculations, perform high-dimensional clustering, and generate actionable marketing personas with interactive 3D spatial visualizations.
+## Overview
 
----
+This project combines a Python FastAPI backend with a Next.js frontend to help analyze customer behavior from raw transaction data. The workflow includes:
 
-## 🚀 Key Features
+- cleaning and standardizing transaction data
+- calculating Recency, Frequency, and Monetary values
+- clustering customers with K-Means, Hierarchical clustering, or DBSCAN
+- presenting metrics and visualizations in a browser-based dashboard
 
-* **Data Preprocessing & Cleaning:** Automatic mapping of raw e-commerce transaction logs (`CustomerID`, `TransactionDate`/`InvoiceDate`, `TransactionAmount`/`UnitPrice`), null handling, strict date parsing, and IQR outlier removal.
-* **Feature Scaling:** Log-transforms ($\log(1+x)$) skewed financial metrics and standardizes features via `StandardScaler`.
-* **Multiple Unsupervised ML Models:**
-  * **K-Means Clustering:** Centroid-based partitioning with dynamic cluster counts ($k \in [2, 8]$).
-  * **Agglomerative Hierarchical Clustering:** Bottom-up hierarchical tree grouping.
-  * **DBSCAN:** Density-based spatial noise discovery for anomaly detection ($eps$ and $min\_samples$ tuning).
-* **3D Interactive Analytics Canvas:** Rendered using Plotly.js, mapping Recency ($X$), Frequency ($Y$), and Monetary ($Z$) feature vectors with rotation, zoom, and multi-view centroid comparison bar charts.
-* **Automated Persona Generation:** Automatically computes cluster averages and assigns strategic marketing action plans (e.g., *Champions*, *At-Risk High Values*, *Dormant Segment*).
-* **CSV Export:** One-click download of processed customer profiles populated with cluster labels.
-* **Warm Cream & Beige Design System:** Soft ivory glassmorphism UI built with Tailwind CSS, custom animated backdrop blurs, and real-time popups for pipeline execution states.
+## Key Features
 
----
+- CSV upload and preprocessing for transaction data
+- automatic handling of common column aliases such as Customer ID, InvoiceDate, and UnitPrice
+- RFM feature generation and outlier handling
+- clustering with multiple unsupervised algorithms
+- interactive 3D visualization of clustered customer profiles
+- dashboard views for metrics, personas, and elbow-curve analysis
 
-## 🛠️ Tech Stack
+## Tech Stack
 
 ### Backend
-* **Framework:** Python 3.10+ & FastAPI
-* **Data Science / ML:** `pandas`, `numpy`, `scikit-learn`
-* **Server:** `uvicorn`
+- Python 3.10+
+- FastAPI
+- pandas, numpy, scikit-learn
+- uvicorn
 
 ### Frontend
-* **Framework:** Next.js 14+ (React 18, App Router)
-* **Styling:** Tailwind CSS (Custom Cream/Beige Theme, Glassmorphic UI)
-* **Visualizations:** Plotly.js (`react-plotly.js` via dynamic SSR-disabled imports)
-* **Language:** TypeScript
+- Next.js 14
+- React 18
+- TypeScript
+- Tailwind CSS
+- Axios and Plotly
 
----
-
-## 📁 Project Structure
+## Project Structure
 
 ```text
 CustomerSegmentationSystem/
 ├── backend/
 │   ├── app/
 │   │   ├── api/
-│   │   │   └── cluster_endpoints.py   # FastAPI POST /api/segment endpoint
+│   │   │   └── cluster_endpoints.py
 │   │   ├── core/
-│   │   │   └── rfm_pipeline.py        # Data cleaning, RFM logic & ML models
-│   │   └── main.py                    # App entry point & CORS configuration
-│   ├── requirements.txt               # Backend dependencies
-│   └── .gitignore
-│
-└── frontend/
-    ├── src/
-    │   └── app/
-    │       ├── segmentation/
-    │       │   └── page.tsx           # Full-width Cream Theme Studio UI
-    │       ├── layout.tsx
-    │       └── page.tsx
-    ├── tsconfig.json                  # Next.js & Bundler TypeScript configuration
-    ├── package.json
-    └── .gitignore
-
+│   │   │   └── rfm_pipeline.py
+│   │   └── main.py
+│   ├── data/
+│   ├── generate_sample_data.py
+│   └── __init__.py
+├── frontend/
+│   ├── src/
+│   │   ├── app/
+│   │   │   └── segmentation/
+│   │   ├── components/
+│   │   ├── services/
+│   │   └── types/
+│   ├── package.json
+│   └── tsconfig.json
+├── requirements.txt
+└── README.md
 ```
 
----
+## Local Development Setup
 
-## ⚙️ Local Development Setup
+### Prerequisites
 
-### 1. Prerequisites
+- Python 3.10 or newer
+- Node.js 18 or newer
+- npm
 
-* **Python** 3.10 or higher
-* **Node.js** v18 or higher & `npm`
+### 1. Backend Setup
 
----
+From the repository root, create and activate a virtual environment:
 
-### 2. Backend Setup (FastAPI)
-
-1. Open PowerShell and navigate to the root directory:
 ```powershell
-cd "A:\Projects\Project 4\CustomerSegmentationSystem"
-
+python -m venv .venv
+.\.venv\Scripts\activate
 ```
 
+Install the Python dependencies:
 
-2. Activate the virtual environment (or create one using `python -m venv venv`):
 ```powershell
-.\venv\Scripts\activate
-
+pip install -r requirements.txt
 ```
 
+Start the backend server from the backend folder:
 
-3. Install required Python packages:
 ```powershell
 cd backend
-pip install -r requirements.txt
-
-```
-
-
-4. Launch the Uvicorn server:
-```powershell
+python generate_sample_data.py
 uvicorn app.main:app --reload --port 8000
-
 ```
 
+The API documentation will be available at http://localhost:8000/docs.
 
-* *Swagger API Documentation will be live at `http://localhost:8000/docs*`
+### 2. Frontend Setup
 
+Open a second terminal and run:
 
-
----
-
-### 3. Frontend Setup (Next.js)
-
-1. Open a new PowerShell terminal tab and navigate to the frontend folder:
 ```powershell
-cd "A:\Projects\Project 4\CustomerSegmentationSystem\frontend"
-
-```
-
-
-2. Install Node dependencies:
-```powershell
+cd frontend
 npm install
-
-```
-
-
-3. Start the Next.js development server:
-```powershell
 npm run dev
-
 ```
 
+Then open http://localhost:3000/segmentation in your browser.
 
-4. Open `http://localhost:3000/segmentation` in your browser.
+## API Endpoint
 
----
+The backend exposes a segmentation endpoint for uploading a CSV file and running the pipeline.
 
-## 📊 CSV Input Dataset Format
+### POST /api/segment
 
-The pipeline automatically identifies and standardizes common e-commerce transaction column headers:
+Multipart form data:
+- file: CSV file containing transaction records
+- algorithm: one of K-Means Clustering, Hierarchical Clustering, or DBSCAN
+- n_clusters: number of clusters for non-DBSCAN models (default: 4)
+- eps: DBSCAN epsilon value (default: 0.5)
+- min_samples: DBSCAN minimum sample size (default: 5)
 
-| Raw Column Aliases Accepted | Target Standardized Name | Type | Description |
-| --- | --- | --- | --- |
-| `CustomerID`, `Customer ID`, `Customer_ID` | `CustomerID` | String | Unique identifier per customer profile |
-| `TransactionDate`, `InvoiceDate`, `Invoice_Date` | `TransactionDate` | Datetime | Date of order placement |
-| `TransactionAmount`, `UnitPrice`, `Price`, `TotalAmount` | `TransactionAmount` | Float | Financial value of order |
+The response includes clustered RFM records and scatter data for visualization.
 
----
+## Expected CSV Format
 
-## 🌐 Production Deployment Guide
+The pipeline accepts transaction data with common e-commerce column names such as:
 
-### Deploy Backend to Render
+| Accepted column names | Standardized field |
+| --- | --- |
+| CustomerID, Customer ID, Customer_ID | CustomerID |
+| TransactionDate, InvoiceDate, Invoice_Date | TransactionDate |
+| TransactionAmount, UnitPrice, Price, TotalAmount | TransactionAmount |
 
-1. Create a **New Web Service** on Render and select your GitHub repository.
-2. Set the **Root Directory** to `backend`.
-3. Set the **Environment** to `Python 3`.
-4. Set the **Build Command**: `pip install -r requirements.txt`
-5. Set the **Start Command**: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+Optional values such as Quantity are also handled when present.
 
-### Deploy Frontend to Vercel
+## Deployment Notes
 
-1. Create a **New Project** on Vercel and import your repository.
-2. Select `frontend` as the **Root Directory**.
-3. Add the Environment Variable:
-* **Key:** `NEXT_PUBLIC_API_URL`
-* **Value:** `https://your-backend-service.onrender.com`
-
-
-4. Click **Deploy**.
-
-```
-
-```
+- Backend can be deployed as a Python service with the backend folder as the app root.
+- Frontend can be deployed on Vercel with the frontend folder as the project root.
+- Set the environment variable NEXT_PUBLIC_API_URL to your deployed backend URL when running in production.
