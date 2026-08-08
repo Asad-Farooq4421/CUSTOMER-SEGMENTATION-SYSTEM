@@ -87,12 +87,19 @@ export default function SegmentationPage() {
         body: formData,
       });
 
-      if (!response.ok) {
-        const errData = await response.json();
-        throw new Error(errData.detail || 'Pipeline execution failed.');
+      // Safely capture raw output to prevent "Unexpected end of JSON input" errors
+      const rawText = await response.text();
+      let result: any = {};
+
+      try {
+        result = rawText ? JSON.parse(rawText) : {};
+      } catch (e) {
+        throw new Error(`Server returned non-JSON response (${response.status}): ${rawText.slice(0, 150)}`);
       }
 
-      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.detail || `Pipeline execution failed with status code ${response.status}`);
+      }
 
       if (result.rfm_data) {
         setRfmRecords(result.rfm_data);
