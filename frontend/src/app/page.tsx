@@ -80,10 +80,14 @@ export default function SegmentationPage() {
     formData.append('eps', eps.toString());
     formData.append('min_samples', minSamples.toString());
 
-    try {
-      // Clean base URL and dynamically ensure correct endpoint path
-      const rawBase = process.env.NEXT_PUBLIC_API_URL || 'https://customer-segmentation-8wad.onrender.com';
-      const cleanBase = rawBase.replace(/\/+$/, '');
+   try {
+      // Clean base URL, strip markdown brackets/parens/quotes, and handle trailing slashes
+      const rawEnv = process.env.NEXT_PUBLIC_API_URL || 'https://customer-segmentation-8wad.onrender.com';
+      const cleanBase = rawEnv
+        .replace(/[\[\]()"'`]/g, '')
+        .trim()
+        .replace(/\/+$/, '');
+
       const targetUrl = cleanBase.endsWith('/api') ? `${cleanBase}/segment` : `${cleanBase}/api/segment`;
 
       const response = await fetch(targetUrl, {
