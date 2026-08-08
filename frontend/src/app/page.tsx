@@ -81,8 +81,12 @@ export default function SegmentationPage() {
     formData.append('min_samples', minSamples.toString());
 
     try {
-      const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'https://customer-segmentation-8wad.onrender.com';
-      const response = await fetch(`${API_BASE_URL}/api/segment`, {
+      // Clean base URL and dynamically ensure correct endpoint path
+      const rawBase = process.env.NEXT_PUBLIC_API_URL || 'https://customer-segmentation-8wad.onrender.com';
+      const cleanBase = rawBase.replace(/\/+$/, '');
+      const targetUrl = cleanBase.endsWith('/api') ? `${cleanBase}/segment` : `${cleanBase}/api/segment`;
+
+      const response = await fetch(targetUrl, {
         method: 'POST',
         body: formData,
       });
