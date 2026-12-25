@@ -50,10 +50,10 @@ def generate_transactions(num_records: int = 100000, num_customers: int = 5000):
     # Save to data directory
     output_dir = Path(__file__).parent / "data"
     output_dir.mkdir(exist_ok=True)
-    file_path = output_dir / "raw_transactions.csv"
+    file_path = output_dir / "sample_transactions.csv"
     df.to_csv(file_path, index=False)
 
-    print(f"✅ Generated dataset saved successfully to: {file_path}")
+    print(f"Generated dataset saved successfully to: {file_path}")
     return df
 
 

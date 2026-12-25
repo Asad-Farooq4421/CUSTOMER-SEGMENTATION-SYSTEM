@@ -1,6 +1,8 @@
-import pandas as pd
+import re
+
 import numpy as np
-from datetime import datetime
+import pandas as pd
+from sklearn.metrics import silhouette_score
 from sklearn.preprocessing import StandardScaler
 from sklearn.cluster import KMeans, AgglomerativeClustering, DBSCAN
 
@@ -9,48 +11,83 @@ class RFMPipeline:
     def __init__(self, df: pd.DataFrame = None):
         self.df = df
         self.rfm_df = None
+        self.all_customers = None    # every customer, before unusual ones are left out
+        self.revenue_method = None   # which columns made up the revenue
+        self.frequency_method = None # what one "order" is: an invoice or a row
+        self.quality_score = None
         self.scaler = StandardScaler()
         self.model = None
 
     def clean_data(self, df: pd.DataFrame = None) -> pd.DataFrame:
         """
         Cleans raw transaction data:
-        - Maps common column aliases
-        - Standardizes datatypes
-        - Drops nulls and invalid records
+        - Maps common column names to CustomerID, TransactionDate, Invoice, Quantity
+        - Works out LineTotal, the money each row is worth
+        - Drops rows without a customer or date, and returns or free items
         """
         target_df = df if df is not None else self.df
         if target_df is None:
-            raise ValueError("No DataFrame provided for cleaning.")
+            raise ValueError("No data was provided.")
 
-        data = target_df.copy()
-
-        # Map potential column name variations
-        col_mapping = {
-            'Customer ID': 'CustomerID',
-            'Customer_ID': 'CustomerID',
-            'InvoiceDate': 'TransactionDate',
-            'Invoice_Date': 'TransactionDate',
-            'Price': 'TransactionAmount',
-            'UnitPrice': 'TransactionAmount',
-            'TotalAmount': 'TransactionAmount'
+        # "Customer ID", "customer_id" and "CustomerID" should all match.
+        by_plain_name = {
+            re.sub(r'[^a-z]', '', str(col).lower()): col for col in target_df.columns
         }
-        data = data.rename(columns=col_mapping)
 
-        # Drop missing CustomerIDs
-        data = data.dropna(subset=['CustomerID'])
-        data['CustomerID'] = data['CustomerID'].astype(str)
+        def find(*names):
+            return next((by_plain_name[n] for n in names if n in by_plain_name), None)
 
-        # Parse dates strictly
-        data['TransactionDate'] = pd.to_datetime(data['TransactionDate'], errors='coerce')
-        data = data.dropna(subset=['TransactionDate'])
+        customer = find('customerid')
+        date = find('transactiondate', 'invoicedate')
+        line_total = find('totalamount')
+        unit_price = find('transactionamount', 'unitprice', 'price')
+        quantity = find('quantity')
+        invoice = find('invoice', 'invoiceno', 'invoiceid')
 
-        # Ensure numeric transaction values
-        data['TransactionAmount'] = pd.to_numeric(data['TransactionAmount'], errors='coerce').fillna(0)
-        
-        if 'Quantity' in data.columns:
-            data['Quantity'] = pd.to_numeric(data['Quantity'], errors='coerce').fillna(1)
-            data = data[(data['Quantity'] > 0) & (data['TransactionAmount'] > 0)]
+        missing = []
+        if customer is None:
+            missing.append('CustomerID')
+        if date is None:
+            missing.append('TransactionDate')
+        if line_total is None and unit_price is None:
+            missing.append('TransactionAmount')
+        if missing:
+            raise ValueError(
+                f"The file has no column for: {', '.join(missing)}. "
+                "Add or rename the column and try again."
+            )
+
+        data = pd.DataFrame({
+            'CustomerID': target_df[customer],
+            'TransactionDate': pd.to_datetime(target_df[date], errors='coerce'),
+        })
+        if invoice is not None:
+            data['Invoice'] = target_df[invoice]
+
+        # A total column is already the row's value. Any other amount column is
+        # the price of one item, so it is multiplied by the quantity if there is one.
+        amount = line_total if line_total is not None else unit_price
+        data['LineTotal'] = pd.to_numeric(target_df[amount], errors='coerce')
+        self.revenue_method = str(amount)
+        if quantity is not None:
+            data['Quantity'] = pd.to_numeric(target_df[quantity], errors='coerce').fillna(1)
+            if line_total is None:
+                data['LineTotal'] *= data['Quantity']
+                self.revenue_method = f'{amount} x {quantity}'
+            data = data[data['Quantity'] > 0]
+
+        data = data.dropna(subset=['CustomerID', 'TransactionDate'])
+        data = data[data['LineTotal'] > 0]
+        if data.empty:
+            raise ValueError(
+                "No usable sales rows were found. Each row needs a customer, "
+                "a date and an amount above zero."
+            )
+
+        # pandas reads IDs as decimals (17850.0) when some are blank.
+        data['CustomerID'] = (
+            data['CustomerID'].astype(str).str.replace(r'\.0$', '', regex=True)
+        )
 
         self.df = data
         return self.df
@@ -63,28 +100,27 @@ class RFMPipeline:
         if data is None or data.empty:
             raise ValueError("No cleaned data available to calculate RFM metrics.")
 
-        data = data.copy()
+        # Days are counted back from one day after the last sale in the file
+        reference_date = data['TransactionDate'].max() + pd.Timedelta(days=1)
 
-        # Explicitly ensure datetime type before performing Timedelta arithmetic
-        data['TransactionDate'] = pd.to_datetime(data['TransactionDate'], errors='coerce')
-        data = data.dropna(subset=['TransactionDate'])
+        # One invoice has many rows, so count different invoices, not rows.
+        # Without an invoice column each row is taken as one order.
+        if 'Invoice' in data.columns:
+            frequency = ('Invoice', 'nunique')
+            self.frequency_method = 'invoices'
+        else:
+            frequency = ('LineTotal', 'size')
+            self.frequency_method = 'rows'
 
-        # Reference date set to 1 day past maximum transaction date
-        max_date = data['TransactionDate'].max()
-        reference_date = max_date + pd.Timedelta(days=1)
+        rfm = data.groupby('CustomerID').agg(
+            LastPurchase=('TransactionDate', 'max'),
+            Frequency=frequency,
+            Monetary=('LineTotal', 'sum'),
+        ).reset_index()
+        rfm['Recency'] = (reference_date - rfm['LastPurchase']).dt.days
 
-        # Compute RFM per customer
-        rfm = data.groupby('CustomerID').agg({
-            'TransactionDate': lambda x: (reference_date - x.max()).days,  # Recency
-            'CustomerID': 'count',                                         # Frequency
-            'TransactionAmount': 'sum'                                     # Monetary
-        }).rename(columns={
-            'TransactionDate': 'Recency',
-            'CustomerID': 'Frequency',
-            'TransactionAmount': 'Monetary'
-        }).reset_index()
-
-        self.rfm_df = rfm
+        self.all_customers = rfm[['CustomerID', 'Recency', 'Frequency', 'Monetary']]
+        self.rfm_df = self.all_customers.copy()
         return self.rfm_df
 
     def calculate_rfm(self, df: pd.DataFrame = None) -> pd.DataFrame:
@@ -157,6 +193,8 @@ class RFMPipeline:
 
         if rfm.empty:
             raise ValueError("RFM dataset is empty after processing.")
+        if len(rfm) < 3:
+            raise ValueError("The file needs sales from at least 3 customers to form groups.")
 
         rfm_scaled, _ = self.scale_features(rfm)
 
@@ -173,10 +211,34 @@ class RFMPipeline:
         else:
             model = KMeans(n_clusters=safe_k, random_state=42, n_init=10)
 
-        # Predict and convert NumPy integers to standard Python ints for FastAPI JSON safety
-        rfm['Cluster'] = model.fit_predict(rfm_scaled)
-        rfm['Cluster'] = rfm['Cluster'].astype(int)
-        
+        labels = model.fit_predict(rfm_scaled)
+        self.quality_score = self.score_groups(rfm_scaled, labels)
+
+        rfm = rfm.copy()
+        rfm['Cluster'] = labels
+        rfm['Cluster'] = self.number_by_spend(rfm)
+        self.rfm_df = rfm
         self.model = model
 
         return rfm, self.model
+
+    @staticmethod
+    def number_by_spend(rfm: pd.DataFrame) -> pd.Series:
+        """Renumbers groups so 0 has the highest average spend. DBSCAN's -1 stays -1."""
+        spend = rfm[rfm['Cluster'] != -1].groupby('Cluster')['Monetary'].mean()
+        order = spend.sort_values(ascending=False).index
+        new_number = {old: new for new, old in enumerate(order)}
+        new_number[-1] = -1
+        return rfm['Cluster'].map(new_number).astype(int)
+
+    @staticmethod
+    def score_groups(scaled, labels):
+        """
+        Silhouette score (-1 to 1), leaving out DBSCAN's ungrouped customers.
+        None when there are fewer than two groups to compare.
+        """
+        in_group = labels != -1
+        groups = len(set(labels[in_group]))
+        if groups < 2 or groups >= in_group.sum():
+            return None
+        return float(silhouette_score(scaled[in_group], labels[in_group]))

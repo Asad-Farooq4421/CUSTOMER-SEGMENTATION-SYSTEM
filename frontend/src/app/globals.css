@@ -1,3 +1,24 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+:focus-visible {
+  outline: 2px solid #8db1f2;
+  outline-offset: 2px;
+}
+
+@layer components {
+  .panel {
+    @apply rounded-2xl border border-line bg-panel p-5 sm:p-6;
+  }
+  .button {
+    @apply inline-flex cursor-pointer items-center justify-center rounded-full border border-line px-5 py-2.5 text-sm font-medium text-ink hover:border-blue;
+  }
+  .field {
+    @apply mt-2 w-full rounded-xl border border-line bg-deep px-3 py-2.5 text-ink;
+  }
+}
