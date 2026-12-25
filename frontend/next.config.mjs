@@ -1,13 +1,10 @@
-/** @type {import('next').NextConfig} */
-const nextConfig = {
-  typescript: {
-    // Disables type checking on Vercel builds for instant deployment
-    ignoreBuildErrors: true,
-  },
-  eslint: {
-    // Disables ESLint during production builds
-    ignoreDuringBuilds: true,
-  },
-};
+import { dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-export default nextConfig;
+/** @type {import('next').NextConfig} */
+export default {
+  output: 'export', // plain files in out/, no server needed
+  basePath: process.env.NEXT_PUBLIC_BASE_PATH || '', // set this to host the page inside another site
+  turbopack: { root: dirname(fileURLToPath(import.meta.url)) },
+  allowedDevOrigins: ['192.168.*.*', '10.*.*.*'],
+};

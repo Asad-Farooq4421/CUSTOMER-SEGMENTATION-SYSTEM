@@ -1,29 +1,23 @@
 {
   "name": "customer-segmentation-frontend",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start",
-    "lint": "next lint"
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "next": "14.1.4",
-    "plotly.js": "^3.7.0",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
-    "react-plotly.js": "^2.6.0",
-    "typescript": "^5.4.3"
+    "@fontsource-variable/bricolage-grotesque": "^6.0.0",
+    "next": "^16.5.3",
+    "plotly.js-gl3d-dist-min": "^4.4.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@types/node": "^20.11.30",
-    "@types/plotly.js": "^2.12.30",
-    "@types/react": "^18.2.67",
-    "@types/react-dom": "^18.2.22",
-    "@types/react-plotly.js": "^2.6.3",
-    "autoprefixer": "^10.5.4",
-    "postcss": "^8.5.26",
-    "tailwindcss": "^3.4.19"
+    "@types/node": "^20.19.43",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^5.9.3"
   }
 }
